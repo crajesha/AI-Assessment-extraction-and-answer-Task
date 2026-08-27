@@ -1,0 +1,69 @@
+@import "tailwindcss";
+
+:root {
+  --background: #eef0ef;
+  --foreground: #1b1b1d;
+
+  --veda-orange: #f2622e;
+  --veda-orange-soft: #fde3d8;
+  --veda-charcoal: #1c1c1e;
+  --veda-charcoal-soft: #2c2c2f;
+  --veda-page-bg: #eef0ef;
+  --veda-card: #ffffff;
+  --veda-card-border: #e7e7e6;
+  --veda-green: #16a34a;
+  --veda-green-bg: #eafaf0;
+  --veda-green-border: #34d17a;
+  --veda-red: #e0472c;
+  --veda-red-bg: #fdeeec;
+  --veda-orange-badge-bg: #fdeee7;
+  --veda-orange-badge-text: #d9581f;
+  --veda-muted: #7a7a80;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-veda-orange: var(--veda-orange);
+  --color-veda-orange-soft: var(--veda-orange-soft);
+  --color-veda-charcoal: var(--veda-charcoal);
+  --color-veda-charcoal-soft: var(--veda-charcoal-soft);
+  --color-veda-page-bg: var(--veda-page-bg);
+  --color-veda-card: var(--veda-card);
+  --color-veda-card-border: var(--veda-card-border);
+  --color-veda-green: var(--veda-green);
+  --color-veda-green-bg: var(--veda-green-bg);
+  --color-veda-green-border: var(--veda-green-border);
+  --color-veda-red: var(--veda-red);
+  --color-veda-red-bg: var(--veda-red-bg);
+  --color-veda-orange-badge-bg: var(--veda-orange-badge-bg);
+  --color-veda-orange-badge-text: var(--veda-orange-badge-text);
+  --color-veda-muted: var(--veda-muted);
+}
+
+body {
+  background: var(--veda-page-bg);
+  color: var(--foreground);
+  font-family: ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+}
+
+* {
+  -webkit-tap-highlight-color: transparent;
+}
+
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-thumb {
+  background: #d4d4d4;
+  border-radius: 999px;
+}
+
+.focus-ring {
+  outline: none;
+}
+.focus-ring:focus-visible {
+  outline: 2px solid var(--veda-orange);
+  outline-offset: 2px;
+}
