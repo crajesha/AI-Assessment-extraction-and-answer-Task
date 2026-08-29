@@ -1,4 +1,4 @@
-import { GoogleGenerativeAI, SchemaType } from "@google/generative-ai";
+import { GoogleGenAI, Type } from "@google/genai";
 import {
   AIProvider,
   AnswerExtractionInput,
@@ -13,15 +13,15 @@ import {
 } from "./provider";
 import { AnswerRecord, MappingRecord, QuestionRecord, UnmatchedAnswer } from "../types";
 
-const MODEL_NAME = process.env.GEMINI_MODEL || "gemini-2.0-flash";
+const MODEL_NAME = process.env.GEMINI_MODEL || "gemini-2.5-flash";
 
 function client() {
-  const key = process.env.GEMINI_API_KEY;
-  if (!key) throw new Error("GEMINI_API_KEY is not configured on the server.");
-  return new GoogleGenerativeAI(key);
+  const apiKey = process.env.GEMINI_API_KEY;
+  if (!apiKey) throw new Error("GEMINI_API_KEY is not configured on the server.");
+  return new GoogleGenAI({ apiKey });
 }
 
-function toInlineParts(pages: PageImage[]) {
+function toParts(pages: PageImage[]) {
   return pages.flatMap((p) => [
     { text: `--- Page ${p.page} (width=${p.width}px, height=${p.height}px) ---` },
     { inlineData: { data: p.base64, mimeType: p.mimeType } },
@@ -29,17 +29,27 @@ function toInlineParts(pages: PageImage[]) {
 }
 
 async function generateJSON(prompt: string, pages: PageImage[], schema: unknown) {
-  const model = client().getGenerativeModel({
-    model: MODEL_NAME,
-    generationConfig: {
-      responseMimeType: "application/json",
-      responseSchema: schema as never,
-      temperature: 0.2,
-    },
-  });
+  const ai = client();
+  let response;
+  try {
+    response = await ai.models.generateContent({
+      model: MODEL_NAME,
+      contents: [{ role: "user", parts: [{ text: prompt }, ...toParts(pages)] }],
+      config: {
+        responseMimeType: "application/json",
+        responseSchema: schema as never,
+        temperature: 0.2,
+      },
+    });
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
+    throw new Error(`Gemini API request failed (model "${MODEL_NAME}"): ${msg}`);
+  }
 
-  const result = await model.generateContent([{ text: prompt }, ...toInlineParts(pages)]);
-  const text = result.response.text();
+  const text = response.text;
+  if (!text) {
+    throw new Error("Gemini returned an empty response (the request may have been blocked by safety filters).");
+  }
   try {
     return JSON.parse(text);
   } catch (err) {
@@ -48,19 +58,19 @@ async function generateJSON(prompt: string, pages: PageImage[], schema: unknown)
 }
 
 const questionSchema = {
-  type: SchemaType.OBJECT,
+  type: Type.OBJECT,
   properties: {
     questions: {
-      type: SchemaType.ARRAY,
+      type: Type.ARRAY,
       items: {
-        type: SchemaType.OBJECT,
+        type: Type.OBJECT,
         properties: {
-          number: { type: SchemaType.STRING },
-          text: { type: SchemaType.STRING },
-          marks: { type: SchemaType.NUMBER },
-          section: { type: SchemaType.STRING },
-          subPart: { type: SchemaType.STRING },
-          order: { type: SchemaType.NUMBER },
+          number: { type: Type.STRING },
+          text: { type: Type.STRING },
+          marks: { type: Type.NUMBER },
+          section: { type: Type.STRING },
+          subPart: { type: Type.STRING },
+          order: { type: Type.NUMBER },
         },
         required: ["number", "text", "order"],
       },
@@ -70,26 +80,26 @@ const questionSchema = {
 };
 
 const answerSchema = {
-  type: SchemaType.OBJECT,
+  type: Type.OBJECT,
   properties: {
     answers: {
-      type: SchemaType.ARRAY,
+      type: Type.ARRAY,
       items: {
-        type: SchemaType.OBJECT,
+        type: Type.OBJECT,
         properties: {
-          detectedQuestionNumber: { type: SchemaType.STRING },
-          text: { type: SchemaType.STRING },
-          confidence: { type: SchemaType.NUMBER },
+          detectedQuestionNumber: { type: Type.STRING },
+          text: { type: Type.STRING },
+          confidence: { type: Type.NUMBER },
           regions: {
-            type: SchemaType.ARRAY,
+            type: Type.ARRAY,
             items: {
-              type: SchemaType.OBJECT,
+              type: Type.OBJECT,
               properties: {
-                page: { type: SchemaType.NUMBER },
-                x: { type: SchemaType.NUMBER },
-                y: { type: SchemaType.NUMBER },
-                width: { type: SchemaType.NUMBER },
-                height: { type: SchemaType.NUMBER },
+                page: { type: Type.NUMBER },
+                x: { type: Type.NUMBER },
+                y: { type: Type.NUMBER },
+                width: { type: Type.NUMBER },
+                height: { type: Type.NUMBER },
               },
               required: ["page", "x", "y", "width", "height"],
             },
@@ -99,23 +109,23 @@ const answerSchema = {
       },
     },
     unmatchedAnswers: {
-      type: SchemaType.ARRAY,
+      type: Type.ARRAY,
       items: {
-        type: SchemaType.OBJECT,
+        type: Type.OBJECT,
         properties: {
-          text: { type: SchemaType.STRING },
-          page: { type: SchemaType.NUMBER },
-          reason: { type: SchemaType.STRING },
+          text: { type: Type.STRING },
+          page: { type: Type.NUMBER },
+          reason: { type: Type.STRING },
           regions: {
-            type: SchemaType.ARRAY,
+            type: Type.ARRAY,
             items: {
-              type: SchemaType.OBJECT,
+              type: Type.OBJECT,
               properties: {
-                page: { type: SchemaType.NUMBER },
-                x: { type: SchemaType.NUMBER },
-                y: { type: SchemaType.NUMBER },
-                width: { type: SchemaType.NUMBER },
-                height: { type: SchemaType.NUMBER },
+                page: { type: Type.NUMBER },
+                x: { type: Type.NUMBER },
+                y: { type: Type.NUMBER },
+                width: { type: Type.NUMBER },
+                height: { type: Type.NUMBER },
               },
               required: ["page", "x", "y", "width", "height"],
             },
@@ -129,17 +139,17 @@ const answerSchema = {
 };
 
 const mappingSchema = {
-  type: SchemaType.OBJECT,
+  type: Type.OBJECT,
   properties: {
     mappings: {
-      type: SchemaType.ARRAY,
+      type: Type.ARRAY,
       items: {
-        type: SchemaType.OBJECT,
+        type: Type.OBJECT,
         properties: {
-          questionId: { type: SchemaType.STRING },
-          answerId: { type: SchemaType.STRING },
-          confidence: { type: SchemaType.NUMBER },
-          method: { type: SchemaType.STRING },
+          questionId: { type: Type.STRING },
+          answerId: { type: Type.STRING },
+          confidence: { type: Type.NUMBER },
+          method: { type: Type.STRING },
         },
         required: ["questionId", "confidence"],
       },
@@ -149,18 +159,18 @@ const mappingSchema = {
 };
 
 const gradingSchema = {
-  type: SchemaType.OBJECT,
+  type: Type.OBJECT,
   properties: {
     grading: {
-      type: SchemaType.ARRAY,
+      type: Type.ARRAY,
       items: {
-        type: SchemaType.OBJECT,
+        type: Type.OBJECT,
         properties: {
-          questionId: { type: SchemaType.STRING },
-          maxMarks: { type: SchemaType.NUMBER },
-          score: { type: SchemaType.NUMBER },
-          feedback: { type: SchemaType.STRING },
-          gradingConfidence: { type: SchemaType.NUMBER },
+          questionId: { type: Type.STRING },
+          maxMarks: { type: Type.NUMBER },
+          score: { type: Type.NUMBER },
+          feedback: { type: Type.STRING },
+          gradingConfidence: { type: Type.NUMBER },
         },
         required: ["questionId", "maxMarks", "score", "feedback", "gradingConfidence"],
       },

@@ -21,25 +21,25 @@ export async function rasterizeDocument(file: File): Promise<RasterizedDocument>
   if (file.type === "application/pdf" || file.name.toLowerCase().endsWith(".pdf")) {
     return rasterizePdf(buffer);
   }
-  return rasterizeImage(buffer);
+  return rasterizeImage(buffer, file.type || "image/png");
 }
 
-async function rasterizeImage(buffer: Buffer): Promise<RasterizedDocument> {
-  // eslint-disable-next-line @typescript-eslint/no-require-imports
-  const { createCanvas, loadImage } = require("canvas");
-  const img = await loadImage(buffer);
-  const width = img.width;
-  const height = img.height;
+async function rasterizeImage(buffer: Buffer, mimeType: string): Promise<RasterizedDocument> {
+  // No native `canvas` dependency needed here: read intrinsic dimensions directly and
+  // pass the original bytes straight through to both the viewer and the AI, avoiding a
+  // re-encode step that has historically been the least portable part of this pipeline
+  // on serverless hosts.
+  const { default: sizeOf } = await import("image-size");
+  const dims = sizeOf(new Uint8Array(buffer));
+  const width = dims.width;
+  const height = dims.height;
 
-  const canvas = createCanvas(width, height);
-  const ctx = canvas.getContext("2d");
-  ctx.drawImage(img, 0, 0);
-  const pngBuffer: Buffer = canvas.toBuffer("image/png");
-  const base64 = pngBuffer.toString("base64");
-  const dataUrl = `data:image/png;base64,${base64}`;
+  const normalizedMime: PageImage["mimeType"] = mimeType === "image/jpeg" || mimeType === "image/jpg" ? "image/jpeg" : "image/png";
+  const base64 = buffer.toString("base64");
+  const dataUrl = `data:${normalizedMime};base64,${base64}`;
 
   return {
-    pages: [{ page: 1, width, height, base64, mimeType: "image/png" }],
+    pages: [{ page: 1, width, height, base64, mimeType: normalizedMime }],
     pageMeta: [{ page: 1, width, height, imageUrl: dataUrl }],
   };
 }
@@ -47,8 +47,18 @@ async function rasterizeImage(buffer: Buffer): Promise<RasterizedDocument> {
 async function rasterizePdf(buffer: Buffer): Promise<RasterizedDocument> {
   // pdfjs-dist v6 ships ESM-only; dynamic import works from a Node.js API route.
   const pdfjs = await import("pdfjs-dist/legacy/build/pdf.mjs");
-  // eslint-disable-next-line @typescript-eslint/no-require-imports
-  const { createCanvas } = require("canvas");
+
+  let createCanvas: (w: number, h: number) => import("canvas").Canvas;
+  try {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    createCanvas = require("canvas").createCanvas;
+  } catch {
+    throw new Error(
+      "PDF rendering is unavailable in this environment (the native `canvas` module failed to load). " +
+        "Please upload the question paper / answer sheet as PNG or JPG images instead of PDF, or redeploy with canvas support."
+    );
+  }
+
   // eslint-disable-next-line @typescript-eslint/no-require-imports
   const path = require("path");
   pdfjs.GlobalWorkerOptions.workerSrc = path.join(

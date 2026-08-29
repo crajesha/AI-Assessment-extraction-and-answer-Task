@@ -13,6 +13,8 @@ The app is fully driven by whatever documents are uploaded — nothing about the
 ## Features
 
 - Upload question paper + answer sheet as PDF, PNG, or JPG (10MB default limit, configurable)
+- Lightweight sign-in screen gating the app (client-side session, no backend — matches the "no auth/database required" constraint while still giving a working login + profile experience)
+- Working sidebar/mobile navigation across Home, My Classroom, Assignments, Exams, and My Library, plus a profile menu (Profile / Log out) on the avatar
 - Real-time staged progress screen (SSE) while documents are processed
 - Every question extracted in original printed order, with labelled sub-parts (`11(a)`, `11(b)`, `12`) kept as separate records — never merged
 - Handwritten answer transcription with per-region bounding boxes, normalized to the original page's coordinate system so they stay correctly positioned across zoom levels and screen sizes
@@ -81,7 +83,7 @@ Each stage is a separate, independently-typed call — the AI is never asked to 
 
 ## Gemini Integration
 
-Set `GEMINI_API_KEY` (get one free at Google AI Studio) and the app automatically uses `GeminiProvider`. Every stage requests `responseMimeType: "application/json"` with an explicit `responseSchema`, so the pipeline never depends on parsing free-form text.
+Set `GEMINI_API_KEY` (get one free at Google AI Studio) and the app automatically uses `GeminiProvider`, built on Google's current `@google/genai` SDK. Every stage requests `responseMimeType: "application/json"` with an explicit `responseSchema`, so the pipeline never depends on parsing free-form text. If extraction fails (bad key, model error, blocked response, malformed JSON), the actual reason is surfaced to the teacher in the UI's error banner rather than failing silently.
 
 ## Optional Claude Review/Integration
 
@@ -127,7 +129,7 @@ cp .env.example .env.local   # add your GEMINI_API_KEY (optional - see Demo Mode
 npm run dev
 ```
 
-Open http://localhost:3000.
+Open http://localhost:3000. On first load you'll see a lightweight sign-in screen (no backend — enter any email + a 4+ character password) before the Sidebar/Exams flow.
 
 Run tests: `npm test`
 Production build: `npm run build && npm start`
@@ -156,10 +158,13 @@ Set `GEMINI_API_KEY` (and optionally `GEMINI_MODEL`, `MAX_FILE_SIZE_MB`) as envi
 ## Known Limitations
 
 - **Demo Mode** (no `GEMINI_API_KEY`) uses a small fixed sample dataset (clearly labelled with a banner in the UI) so the app remains exercisable offline — it does not read your uploaded files in this mode. Add a key to process real documents.
+- **Login** is a client-side session only (per the assignment's "no auth/database required" constraint) — there's no real account system or password verification against a server.
 - Pages are rasterized at up to 1600px on the longest side, which balances viewer quality against AI request size/latency; this is not the original scanner resolution.
+- PDF rasterization depends on the native `canvas` package; if it fails to load in a given hosting environment, the app returns a clear message asking for PNG/JPG uploads instead of PDF (image uploads never depend on `canvas`).
 - OCR/handwriting quality depends entirely on Gemini's multimodal accuracy on the specific handwriting — messy handwriting will lower `confidence` scores rather than silently failing, but very poor scans can still produce wrong transcriptions.
 - Grading is inherently approximate; `gradingConfidence` should be read as a signal for teacher review, not a guarantee.
 - No persistence — results live only for the current session/request (per the assignment's "no database" constraint).
+- "My Classroom", "Assignments", and "My Library" are placeholder sections (styled, navigable, but not implemented) — the assignment's core flow lives entirely under "Exams".
 
 ## AI-Assisted Development
 

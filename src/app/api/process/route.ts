@@ -49,6 +49,8 @@ export async function POST(req: NextRequest) {
         const message =
           err instanceof PipelineError
             ? err.message
+            : err instanceof Error
+            ? `Processing failed: ${err.message}`
             : "Something went wrong while processing your documents. Please try again with clearer scans.";
         send({ type: "error", message });
       } finally {
