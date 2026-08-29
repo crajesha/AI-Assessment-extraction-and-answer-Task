@@ -48,15 +48,31 @@ async function rasterizePdf(buffer: Buffer): Promise<RasterizedDocument> {
   // pdfjs-dist v6 ships ESM-only; dynamic import works from a Node.js API route.
   const pdfjs = await import("pdfjs-dist/legacy/build/pdf.mjs");
 
-  let createCanvas: (w: number, h: number) => import("canvas").Canvas;
+  let nodeCanvas: typeof import("canvas");
   try {
     // eslint-disable-next-line @typescript-eslint/no-require-imports
-    createCanvas = require("canvas").createCanvas;
+    nodeCanvas = require("canvas");
   } catch {
     throw new Error(
       "PDF rendering is unavailable in this environment (the native `canvas` module failed to load). " +
         "Please upload the question paper / answer sheet as PNG or JPG images instead of PDF, or redeploy with canvas support."
     );
+  }
+  const { createCanvas, DOMMatrix, ImageData } = nodeCanvas;
+
+  // pdfjs-dist's rendering path calls browser globals (DOMMatrix, ImageData, Path2D)
+  // that don't exist in Node by default. `canvas` ships polyfills for them - without
+  // this, page.render() throws "DOMMatrix is not defined" before anything is drawn.
+  const g = globalThis as unknown as Record<string, unknown>;
+  if (!g.DOMMatrix) g.DOMMatrix = DOMMatrix;
+  if (!g.ImageData) g.ImageData = ImageData;
+  if (!g.Path2D) {
+    try {
+      // eslint-disable-next-line @typescript-eslint/no-require-imports
+      g.Path2D = require("canvas").Path2D;
+    } catch {
+      // Not all canvas versions export Path2D; pdfjs falls back gracefully if unused.
+    }
   }
 
   // eslint-disable-next-line @typescript-eslint/no-require-imports

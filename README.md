@@ -160,7 +160,7 @@ Set `GEMINI_API_KEY` (and optionally `GEMINI_MODEL`, `MAX_FILE_SIZE_MB`) as envi
 - **Demo Mode** (no `GEMINI_API_KEY`) uses a small fixed sample dataset (clearly labelled with a banner in the UI) so the app remains exercisable offline — it does not read your uploaded files in this mode. Add a key to process real documents.
 - **Login** is a client-side session only (per the assignment's "no auth/database required" constraint) — there's no real account system or password verification against a server.
 - Pages are rasterized at up to 1600px on the longest side, which balances viewer quality against AI request size/latency; this is not the original scanner resolution.
-- PDF rasterization depends on the native `canvas` package; if it fails to load in a given hosting environment, the app returns a clear message asking for PNG/JPG uploads instead of PDF (image uploads never depend on `canvas`).
+- PDF rasterization depends on the native `canvas` package (with `DOMMatrix`/`ImageData` polyfills wired up for `pdfjs-dist`'s Node rendering path); if `canvas` fails to load in a given hosting environment, the app returns a clear message asking for PNG/JPG uploads instead of PDF (image uploads never depend on `canvas`).
 - OCR/handwriting quality depends entirely on Gemini's multimodal accuracy on the specific handwriting — messy handwriting will lower `confidence` scores rather than silently failing, but very poor scans can still produce wrong transcriptions.
 - Grading is inherently approximate; `gradingConfidence` should be read as a signal for teacher review, not a guarantee.
 - No persistence — results live only for the current session/request (per the assignment's "no database" constraint).
